@@ -1,265 +1,173 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, PawPrint } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { storage } from '@/lib/storage';
+import { BREEDS } from '@/lib/breeds';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import ProgressBar from '@/components/ui/ProgressBar';
 import type { UserProfile, OnboardingStep } from '@/types';
 import styles from './OnboardingPage.module.css';
 
-const STEPS: OnboardingStep[] = ['goal', 'pain', 'profile', 'dog', 'email'];
-const STEP_LABELS = ['Your Goal', 'Pain Point', 'About You', 'Your Dog', 'Get Started'];
-
-const GOALS = [
-  { id: 'holiday', emoji: '🎄', label: 'Holiday Photos', desc: 'Christmas, Easter, Valentine\'s — seasonal content' },
-  { id: 'wedding', emoji: '💍', label: 'Wedding / Event', desc: 'Dog is part of the big day' },
-  { id: 'instagram', emoji: '📸', label: 'Social Media', desc: 'Daily Instagram content & virality' },
-  { id: 'occasion', emoji: '🎉', label: 'Special Occasions', desc: 'Birthdays, graduations, milestones' },
-];
-
-const PAIN_POINTS = [
-  { id: 'fit', emoji: '😤', label: 'Nothing ever fits', desc: 'Too tight on the neck, too long in the body' },
-  { id: 'price', emoji: '💸', label: 'Custom is too expensive', desc: 'Tailors charge $300+ for a pet outfit' },
-  { id: 'quality', emoji: '🗑️', label: 'Amazon quality is awful', desc: 'Cheap fabric, falls apart after one wear' },
-  { id: 'stress', emoji: '😰', label: 'Dog hates wearing it', desc: 'Freezes up, panics, or chews it off' },
-];
+const STEPS: OnboardingStep[] = ['welcome', 'dog-info', 'owner-info', 'complete'];
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState(0);
-  const [goal, setGoal] = useState('');
-  const [pain, setPain] = useState('');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [dogName, setDogName] = useState('');
-  const [dogBreed, setDogBreed] = useState('');
-  const [dogWeight, setDogWeight] = useState('');
+  const [step, setStep] = useState<OnboardingStep>('welcome');
+  const [dogInfo, setDogInfo] = useState({ name: '', breed: '', weight: '', size: '' });
+  const [ownerInfo, setOwnerInfo] = useState({ name: '', email: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
 
-  const stepKey = STEPS[currentStep];
-  const progress = ((currentStep + 1) / STEPS.length) * 100;
+  const stepIndex = STEPS.indexOf(step);
+  const progress = (stepIndex / (STEPS.length - 1)) * 100;
 
-  function validate(): boolean {
-    const newErrors: Record<string, string> = {};
-    if (stepKey === 'profile' && !name) newErrors.name = 'Please enter your name';
-    if (stepKey === 'dog' && !dogName) newErrors.dogName = 'Please enter your dog\'s name';
-    if (stepKey === 'email') {
-      if (!email) newErrors.email = 'Email is required';
-      else if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) newErrors.email = 'Enter a valid email';
-    }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  function validateDogInfo(): boolean {
+    const e: Record<string, string> = {};
+    if (!dogInfo.name) e.dogName = 'Dog name is required';
+    if (!dogInfo.breed) e.breed = 'Please select a breed';
+    setErrors(e);
+    return Object.keys(e).length === 0;
   }
 
-  function handleNext() {
-    if (!validate()) return;
-    if (currentStep < STEPS.length - 1) {
-      setCurrentStep(s => s + 1);
-    } else {
-      handleComplete();
-    }
+  function validateOwnerInfo(): boolean {
+    const e: Record<string, string> = {};
+    if (!ownerInfo.name) e.name = 'Your name is required';
+    if (!ownerInfo.email) e.email = 'Email is required';
+    else if (!/^[^@]+@[^@]+\.[^@]+$/.test(ownerInfo.email)) e.email = 'Enter a valid email';
+    setErrors(e);
+    return Object.keys(e).length === 0;
   }
 
-  function handleComplete() {
-    setLoading(true);
-    storage.trackEvent('signup_start');
-    setTimeout(() => {
-      const profile: UserProfile = {
-        id: crypto.randomUUID(),
-        email,
-        name,
-        dogName,
-        dogBreed,
-        dogWeight,
-        goal,
-        painPoint: pain,
-        createdAt: new Date().toISOString(),
-      };
-      storage.setUser(profile);
-      storage.setOnboarded();
-      storage.trackEvent('signup_complete', { email, goal, pain });
-      setLoading(false);
-      navigate('/fit-quiz');
-    }, 800);
+  function handleDogInfoNext() {
+    if (!validateDogInfo()) return;
+    setStep('owner-info');
   }
 
-  function handleBack() {
-    if (currentStep > 0) setCurrentStep(s => s - 1);
-    else navigate('/');
+  function handleOwnerInfoNext() {
+    if (!validateOwnerInfo()) return;
+    const profile: UserProfile = {
+      id: crypto.randomUUID(),
+      name: ownerInfo.name,
+      email: ownerInfo.email,
+      dogName: dogInfo.name,
+      dogBreed: dogInfo.breed,
+      onboarded: true,
+      createdAt: new Date().toISOString(),
+    };
+    storage.setUser(profile);
+    storage.setOnboarded();
+    storage.trackEvent('onboarding_complete', { email: ownerInfo.email });
+    setStep('complete');
   }
+
+  const breedOptions = BREEDS.map(b => ({ value: b.id, label: b.name }));
+  const sizeOptions = [
+    { value: 'xs', label: 'XS — Under 10 lbs' },
+    { value: 'sm', label: 'S — 10–25 lbs' },
+    { value: 'md', label: 'M — 25–50 lbs' },
+    { value: 'lg', label: 'L — 50–90 lbs' },
+    { value: 'xl', label: 'XL — Over 90 lbs' },
+  ];
 
   return (
     <div className={styles.page}>
-      <div className={styles.topBar}>
-        <div className={styles.logo}><PawPrint size={20} /> DapperDog</div>
-        <div className={styles.stepIndicator}>
-          {STEP_LABELS.map((label, i) => (
-            <div key={label} className={`${styles.stepDot} ${i === currentStep ? styles.stepDotActive : ''} ${i < currentStep ? styles.stepDotDone : ''}`}>
-              <div className={styles.stepDotCircle}>{i < currentStep ? '✓' : i + 1}</div>
-              <span className={styles.stepDotLabel}>{label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.progressBar}>
-        <div className={styles.progressFill} style={{ width: `${progress}%` }} />
-      </div>
-
-      <div className={styles.content}>
-        <div className={styles.card}>
-          {/* GOAL STEP */}
-          {stepKey === 'goal' && (
-            <>
-              <div className={styles.stepHeader}>
-                <span className={styles.stepEmoji}>🎯</span>
-                <h1 className={styles.stepTitle}>What\'s the occasion?</h1>
-                <p className={styles.stepDesc}>Tell us why you want to dress up your dog. We\'ll personalize your experience.</p>
-              </div>
-              <div className={styles.optionsGrid}>
-                {GOALS.map(g => (
-                  <button
-                    key={g.id}
-                    className={`${styles.optionCard} ${goal === g.id ? styles.optionActive : ''}`}
-                    onClick={() => setGoal(g.id)}
-                  >
-                    <span className={styles.optionEmoji}>{g.emoji}</span>
-                    <span className={styles.optionLabel}>{g.label}</span>
-                    <span className={styles.optionDesc}>{g.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* PAIN STEP */}
-          {stepKey === 'pain' && (
-            <>
-              <div className={styles.stepHeader}>
-                <span className={styles.stepEmoji}>😤</span>
-                <h1 className={styles.stepTitle}>What\'s been your biggest frustration?</h1>
-                <p className={styles.stepDesc}>We built DapperDog specifically to solve this. Be honest — it helps us help you.</p>
-              </div>
-              <div className={styles.optionsGrid}>
-                {PAIN_POINTS.map(p => (
-                  <button
-                    key={p.id}
-                    className={`${styles.optionCard} ${pain === p.id ? styles.optionActive : ''}`}
-                    onClick={() => setPain(p.id)}
-                  >
-                    <span className={styles.optionEmoji}>{p.emoji}</span>
-                    <span className={styles.optionLabel}>{p.label}</span>
-                    <span className={styles.optionDesc}>{p.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* PROFILE STEP */}
-          {stepKey === 'profile' && (
-            <>
-              <div className={styles.stepHeader}>
-                <span className={styles.stepEmoji}>👤</span>
-                <h1 className={styles.stepTitle}>Nice to meet you!</h1>
-                <p className={styles.stepDesc}>We\'ll personalize your dashboard and recommendations.</p>
-              </div>
-              <div className={styles.formFields}>
-                <Input
-                  label="Your First Name"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  placeholder="Jane"
-                  required
-                  error={errors.name}
-                />
-              </div>
-            </>
-          )}
-
-          {/* DOG STEP */}
-          {stepKey === 'dog' && (
-            <>
-              <div className={styles.stepHeader}>
-                <span className={styles.stepEmoji}>🐕</span>
-                <h1 className={styles.stepTitle}>Tell us about your dog</h1>
-                <p className={styles.stepDesc}>This helps us get the breed sizing right before you start the quiz.</p>
-              </div>
-              <div className={styles.formFields}>
-                <Input
-                  label="Dog's Name"
-                  value={dogName}
-                  onChange={e => setDogName(e.target.value)}
-                  placeholder="Biscuit"
-                  required
-                  error={errors.dogName}
-                />
-                <Input
-                  label="Breed (optional)"
-                  value={dogBreed}
-                  onChange={e => setDogBreed(e.target.value)}
-                  placeholder="Golden Retriever"
-                />
-                <Input
-                  label="Weight in lbs (optional)"
-                  value={dogWeight}
-                  onChange={e => setDogWeight(e.target.value)}
-                  placeholder="65"
-                  type="number"
-                />
-              </div>
-            </>
-          )}
-
-          {/* EMAIL STEP */}
-          {stepKey === 'email' && (
-            <>
-              <div className={styles.stepHeader}>
-                <span className={styles.stepEmoji}>✉️</span>
-                <h1 className={styles.stepTitle}>Last step — save your results</h1>
-                <p className={styles.stepDesc}>Enter your email to save {dogName || 'your dog'}\'s fit profile and get notified when your order is ready.</p>
-              </div>
-              <div className={styles.formFields}>
-                <Input
-                  label="Email Address"
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="jane@example.com"
-                  required
-                  error={errors.email}
-                  hint="We'll never spam you. Unsubscribe any time."
-                />
-              </div>
-              <div className={styles.profilePreview}>
-                <div className={styles.previewRow}>
-                  <span>👤 Name</span><strong>{name}</strong>
-                </div>
-                <div className={styles.previewRow}>
-                  <span>🐕 Dog</span><strong>{dogName || '—'}{dogBreed ? ` (${dogBreed})` : ''}</strong>
-                </div>
-                <div className={styles.previewRow}>
-                  <span>🎯 Goal</span><strong>{GOALS.find(g => g.id === goal)?.label || '—'}</strong>
-                </div>
-              </div>
-            </>
-          )}
-
-          <div className={styles.actions}>
-            <button className={styles.backBtn} onClick={handleBack}>
-              <ChevronLeft size={16} /> Back
-            </button>
-            <Button
-              variant="accent"
-              onClick={handleNext}
-              disabled={loading || (stepKey === 'goal' && !goal) || (stepKey === 'pain' && !pain)}
-            >
-              {loading ? 'Saving...' : currentStep === STEPS.length - 1 ? 'Start My Fit Quiz 🎩' : 'Continue'}
-              {!loading && currentStep < STEPS.length - 1 && <ChevronRight size={16} />}
-            </Button>
+      <div className={styles.card}>
+        {step !== 'welcome' && step !== 'complete' && (
+          <div className={styles.progress}>
+            <div className={styles.progressLabel}>Step {stepIndex} of {STEPS.length - 2}</div>
+            <ProgressBar value={progress} max={100} />
           </div>
-        </div>
+        )}
+
+        {step === 'welcome' && (
+          <>
+            <div className={styles.header}>
+              <div className={styles.emoji}>🐾</div>
+              <h1 className={styles.title}>Welcome to DapperDog</h1>
+              <p className={styles.subtitle}>Let's set up your dog's profile so we can find the perfect fit. Takes about 2 minutes.</p>
+            </div>
+            <div className={`${styles.actions} ${styles.actionsSingle}`}>
+              <Button variant="accent" onClick={() => setStep('dog-info')}>Let's Get Started →</Button>
+            </div>
+          </>
+        )}
+
+        {step === 'dog-info' && (
+          <>
+            <div className={styles.header}>
+              <div className={styles.emoji}>🐶</div>
+              <h2 className={styles.title}>Tell Us About Your Dog</h2>
+              <p className={styles.subtitle}>We'll use this to find the best fit and recommendations.</p>
+            </div>
+            <div className={styles.form}>
+              <Input label="Dog's Name" value={dogInfo.name} onChange={e => setDogInfo(d => ({...d, name: e.target.value}))} required error={errors.dogName} placeholder="Biscuit" />
+              <Select label="Breed" options={breedOptions} value={dogInfo.breed} onChange={e => setDogInfo(d => ({...d, breed: e.target.value}))} required error={errors.breed} placeholder="Select breed" />
+              <Input label="Weight (lbs)" type="number" value={dogInfo.weight} onChange={e => setDogInfo(d => ({...d, weight: e.target.value}))} placeholder="e.g. 45" />
+              <div>
+                <label style={{ fontSize: 'var(--text-sm)', fontWeight: 600, display: 'block', marginBottom: 8, color: 'var(--color-text-primary)' }}>Approximate Size</label>
+                <div className={styles.sizeGrid}>
+                  {(['xs','sm','md','lg','xl'] as const).map(s => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={`${styles.sizeBtn} ${dogInfo.size === s ? styles.sizeBtnActive : ''}`}
+                      onClick={() => setDogInfo(d => ({...d, size: s}))}
+                    >{s.toUpperCase()}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className={styles.actions}>
+              <Button variant="ghost" onClick={() => setStep('welcome')}>Back</Button>
+              <Button variant="accent" onClick={handleDogInfoNext}>Continue →</Button>
+            </div>
+          </>
+        )}
+
+        {step === 'owner-info' && (
+          <>
+            <div className={styles.header}>
+              <div className={styles.emoji}>👤</div>
+              <h2 className={styles.title}>Almost Done!</h2>
+              <p className={styles.subtitle}>Just need a few details about you to complete the profile.</p>
+            </div>
+            <div className={styles.form}>
+              <Input label="Your Name" value={ownerInfo.name} onChange={e => setOwnerInfo(o => ({...o, name: e.target.value}))} required error={errors.name} placeholder="Jane Smith" />
+              <Input label="Email Address" type="email" value={ownerInfo.email} onChange={e => setOwnerInfo(o => ({...o, email: e.target.value}))} required error={errors.email} placeholder="jane@example.com" />
+            </div>
+            <div className={styles.actions}>
+              <Button variant="ghost" onClick={() => setStep('dog-info')}>Back</Button>
+              <Button variant="accent" onClick={handleOwnerInfoNext}>Complete Profile →</Button>
+            </div>
+          </>
+        )}
+
+        {step === 'complete' && (
+          <div className={styles.completeSection}>
+            <div className={styles.successIcon}><Check size={36} color="#1a1a2e" /></div>
+            <h2 className={styles.title}>Profile Created! 🎉</h2>
+            <p className={styles.subtitle}>We've set up {dogInfo.name}'s profile. Ready to find their perfect fit?</p>
+            <div className={styles.dogSummary}>
+              <div className={styles.summaryRow}>
+                <span className={styles.summaryLabel}>Dog's Name</span>
+                <span className={styles.summaryValue}>{dogInfo.name}</span>
+              </div>
+              <div className={styles.summaryRow}>
+                <span className={styles.summaryLabel}>Breed</span>
+                <span className={styles.summaryValue}>{BREEDS.find(b => b.id === dogInfo.breed)?.name || dogInfo.breed}</span>
+              </div>
+              {dogInfo.weight && (
+                <div className={styles.summaryRow}>
+                  <span className={styles.summaryLabel}>Weight</span>
+                  <span className={styles.summaryValue}>{dogInfo.weight} lbs</span>
+                </div>
+              )}
+            </div>
+            <Button variant="accent" fullWidth onClick={() => navigate('/fit-quiz')}>Take the Fit Quiz →</Button>
+            <Button variant="ghost" onClick={() => navigate('/dashboard')}>Go to Dashboard</Button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,155 +1,123 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, BarChart2, FileText, Trash2, Lock } from 'lucide-react';
+import { storage } from '@/lib/storage';
 import Navbar from '@/components/layout/Navbar';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
-import Input from '@/components/ui/Input';
-import { storage } from '@/lib/storage';
 
-const ADMIN_PASSWORD = 'dapperdogadmin';
+const ADMIN_PASS = 'dapper2024';
 
 export default function AdminPage() {
   const navigate = useNavigate();
   const [authed, setAuthed] = useState(false);
-  const [pw, setPw] = useState('');
-  const [pwError, setPwError] = useState('');
-  const [tab, setTab] = useState<'waitlist' | 'surveys' | 'events'>('waitlist');
-
-  const waitlist = storage.getWaitlist();
-  const surveys = storage.getSurveys();
-  const events = storage.getEvents();
+  const [pass, setPass] = useState('');
+  const [passError, setPassError] = useState('');
+  const [tab, setTab] = useState<'waitlist' | 'fit' | 'surveys' | 'events'>('waitlist');
 
   function handleLogin() {
-    if (pw === ADMIN_PASSWORD) {
+    if (pass === ADMIN_PASS) {
       setAuthed(true);
-      setPwError('');
+      storage.trackEvent('admin_login');
     } else {
-      setPwError('Incorrect password');
-    }
-  }
-
-  function handleClearAll() {
-    if (window.confirm('Clear ALL data? This cannot be undone.')) {
-      storage.clearAll();
-      navigate('/');
+      setPassError('Incorrect password');
     }
   }
 
   if (!authed) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--color-bg)', paddingTop: 80, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Navbar />
+      <div style={{ minHeight: '100vh', background: 'var(--color-background)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Card style={{ maxWidth: 360, width: '100%', margin: '0 24px' } as React.CSSProperties}>
-          <div style={{ textAlign: 'center', marginBottom: 24 }}>
-            <Lock size={40} style={{ color: 'var(--color-accent)', marginBottom: 12 }} />
-            <h1 style={{ fontWeight: 800, fontSize: 'var(--text-2xl)' }}>Admin Access</h1>
-            <p style={{ color: 'var(--color-text-secondary)', marginTop: 4 }}>Enter the admin password to continue.</p>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <Input label="Password" type="password" value={pw} onChange={e => setPw(e.target.value)} error={pwError} placeholder="••••••••" />
-            <Button variant="accent" fullWidth onClick={handleLogin}>Unlock</Button>
-            <Button variant="ghost" fullWidth onClick={() => navigate('/')}>Back to Home</Button>
-          </div>
+          <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 800, marginBottom: 24 }}>Admin Login</h2>
+          <input
+            type="password"
+            placeholder="Password"
+            value={pass}
+            onChange={e => setPass(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && handleLogin()}
+            style={{ width: '100%', padding: '10px 14px', border: '1.5px solid var(--color-border)', borderRadius: 'var(--radius-md)', marginBottom: 8, fontSize: 'var(--text-base)' }}
+          />
+          {passError && <p style={{ color: 'var(--color-error)', fontSize: 'var(--text-sm)', marginBottom: 8 }}>{passError}</p>}
+          <Button variant="accent" fullWidth onClick={handleLogin}>Login</Button>
         </Card>
       </div>
     );
   }
 
+  const waitlist = storage.getWaitlist();
+  const fitResults = storage.getFitResults();
+  const surveys = storage.getSurveys();
+  const events = storage.getEvents();
+
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--color-bg)', paddingTop: 80 }}>
+    <div style={{ minHeight: '100vh', background: 'var(--color-background)' }}>
       <Navbar />
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '40px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32, flexWrap: 'wrap', gap: 16 }}>
-          <div>
-            <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 800, marginBottom: 4 }}>Admin Dashboard</h1>
-            <p style={{ color: 'var(--color-text-secondary)' }}>DapperDog internal data viewer</p>
-          </div>
-          <Button variant="ghost" size="sm" onClick={handleClearAll}>
-            <Trash2 size={16} /> Clear All Data
-          </Button>
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '96px 24px 48px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32 }}>
+          <h1 style={{ fontSize: 'var(--text-3xl)', fontWeight: 900 }}>Admin Dashboard</h1>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/')}>← Back to Site</Button>
         </div>
 
-        {/* Summary */}
+        {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 32 }}>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Users size={22} style={{ color: 'var(--color-accent)' }} />
-              <div>
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Waitlist</p>
-                <p style={{ fontWeight: 800, fontSize: 'var(--text-2xl)' }}>{waitlist.length}</p>
-              </div>
-            </div>
-          </Card>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <FileText size={22} style={{ color: 'var(--color-accent)' }} />
-              <div>
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Surveys</p>
-                <p style={{ fontWeight: 800, fontSize: 'var(--text-2xl)' }}>{surveys.length}</p>
-              </div>
-            </div>
-          </Card>
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <BarChart2 size={22} style={{ color: 'var(--color-accent)' }} />
-              <div>
-                <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Events</p>
-                <p style={{ fontWeight: 800, fontSize: 'var(--text-2xl)' }}>{events.length}</p>
-              </div>
-            </div>
-          </Card>
+          {[
+            { label: 'Waitlist Signups', value: waitlist.length },
+            { label: 'Fit Quizzes', value: fitResults.length },
+            { label: 'Surveys', value: surveys.length },
+            { label: 'Events Tracked', value: events.length },
+          ].map(s => (
+            <Card key={s.label}>
+              <div style={{ fontSize: 'var(--text-3xl)', fontWeight: 900, color: 'var(--color-accent)' }}>{s.value}</div>
+              <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }}>{s.label}</div>
+            </Card>
+          ))}
         </div>
 
         {/* Tabs */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
-          {(['waitlist', 'surveys', 'events'] as const).map(t => (
+        <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
+          {(['waitlist', 'fit', 'surveys', 'events'] as const).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
               style={{
-                padding: '8px 20px',
+                padding: '8px 18px',
                 borderRadius: 'var(--radius-md)',
-                border: 'none',
                 fontWeight: 600,
                 fontSize: 'var(--text-sm)',
-                cursor: 'pointer',
-                background: tab === t ? 'var(--color-accent)' : 'var(--color-surface)',
+                background: tab === t ? 'var(--color-accent)' : 'var(--color-surface-alt)',
                 color: tab === t ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-                transition: 'all var(--transition-fast)',
+                border: 'none',
+                cursor: 'pointer',
               }}
             >{t.charAt(0).toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
 
+        {/* Waitlist */}
         {tab === 'waitlist' && (
-          <Card>
+          <Card elevated>
+            <h2 style={{ fontWeight: 700, marginBottom: 16 }}>Waitlist ({waitlist.length})</h2>
             {waitlist.length === 0 ? (
-              <p style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '24px 0' }}>No waitlist entries yet.</p>
+              <p style={{ color: 'var(--color-text-muted)' }}>No signups yet.</p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
                   <thead>
-                    <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
+                    <tr style={{ borderBottom: '2px solid var(--color-border-subtle)' }}>
                       {['Name', 'Email', 'Dog', 'Breed', 'Interested In', 'Date'].map(h => (
-                        <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontWeight: 700, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{h}</th>
+                        <th key={h} style={{ textAlign: 'left', padding: '8px 12px', color: 'var(--color-text-muted)', fontWeight: 600 }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {waitlist.map(entry => (
-                      <tr key={entry.id} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
-                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>{entry.name}</td>
-                        <td style={{ padding: '10px 12px' }}>{entry.email}</td>
-                        <td style={{ padding: '10px 12px' }}>{entry.dogName || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>{entry.dogBreed || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>
-                          {entry.interestedIn ? <Badge variant="accent">{entry.interestedIn}</Badge> : '—'}
-                        </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
-                          {new Date(entry.createdAt).toLocaleDateString()}
-                        </td>
+                    {waitlist.map(e => (
+                      <tr key={e.id} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
+                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>{e.name}</td>
+                        <td style={{ padding: '10px 12px' }}>{e.email}</td>
+                        <td style={{ padding: '10px 12px' }}>{e.dogName}</td>
+                        <td style={{ padding: '10px 12px' }}>{e.dogBreed}</td>
+                        <td style={{ padding: '10px 12px' }}>{e.interestedIn && <Badge variant="accent">{e.interestedIn}</Badge>}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--color-text-muted)' }}>{new Date(e.createdAt).toLocaleDateString()}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -159,72 +127,77 @@ export default function AdminPage() {
           </Card>
         )}
 
+        {/* Fit Results */}
+        {tab === 'fit' && (
+          <Card elevated>
+            <h2 style={{ fontWeight: 700, marginBottom: 16 }}>Fit Quiz Results ({fitResults.length})</h2>
+            {fitResults.length === 0 ? (
+              <p style={{ color: 'var(--color-text-muted)' }}>No fit quiz results yet.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {fitResults.map(r => (
+                  <div key={r.id} style={{ background: 'var(--color-surface-alt)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
+                      <span style={{ fontWeight: 700 }}>{r.dogName} ({r.breed})</span>
+                      <Badge variant="success">Size {r.recommendedSize}</Badge>
+                    </div>
+                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                      {Object.entries(r.measurements).map(([k, v]) => `${k}: ${v}"`).join(' · ')}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Surveys */}
         {tab === 'surveys' && (
-          <Card>
+          <Card elevated>
+            <h2 style={{ fontWeight: 700, marginBottom: 16 }}>Survey Responses ({surveys.length})</h2>
             {surveys.length === 0 ? (
-              <p style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '24px 0' }}>No survey responses yet.</p>
+              <p style={{ color: 'var(--color-text-muted)' }}>No survey responses yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
-                      {['User', 'Current Solution', 'Frustration', 'Willing to Pay', 'Heard From', 'Date'].map(h => (
-                        <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontWeight: 700, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {surveys.map(s => (
-                      <tr key={s.id} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
-                        <td style={{ padding: '10px 12px' }}>{s.userId}</td>
-                        <td style={{ padding: '10px 12px' }}>{s.currentSolution || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>{s.biggestFrustration || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>{s.willingToPay || '—'}</td>
-                        <td style={{ padding: '10px 12px' }}>{s.hearAboutUs || '—'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
-                          {new Date(s.createdAt).toLocaleDateString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {surveys.map(s => (
+                  <div key={s.id} style={{ background: 'var(--color-surface-alt)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
+                    <div style={{ fontWeight: 700, marginBottom: 8 }}>{s.userId}</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8, fontSize: 'var(--text-sm)' }}>
+                      {s.currentSolution && <div><span style={{ color: 'var(--color-text-muted)' }}>Current: </span>{s.currentSolution}</div>}
+                      {s.biggestFrustration && <div><span style={{ color: 'var(--color-text-muted)' }}>Frustration: </span>{s.biggestFrustration}</div>}
+                      {s.willingToPay && <div><span style={{ color: 'var(--color-text-muted)' }}>Budget: </span>{s.willingToPay}</div>}
+                      {s.hearAboutUs && <div><span style={{ color: 'var(--color-text-muted)' }}>Source: </span>{s.hearAboutUs}</div>}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </Card>
         )}
 
+        {/* Events */}
         {tab === 'events' && (
-          <Card>
+          <Card elevated>
+            <h2 style={{ fontWeight: 700, marginBottom: 16 }}>Event Log ({events.length})</h2>
             {events.length === 0 ? (
-              <p style={{ color: 'var(--color-text-muted)', textAlign: 'center', padding: '24px 0' }}>No events tracked yet.</p>
+              <p style={{ color: 'var(--color-text-muted)' }}>No events tracked yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--text-sm)' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
-                      {['Event', 'Data', 'Time'].map(h => (
-                        <th key={h} style={{ padding: '10px 12px', textAlign: 'left', fontWeight: 700, color: 'var(--color-text-secondary)' }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {events.slice().reverse().map((ev, i) => (
-                      <tr key={i} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
-                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>{ev.name}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--color-text-secondary)' }}>
-                          {ev.data ? JSON.stringify(ev.data) : '—'}
-                        </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
-                          {new Date(ev.timestamp).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {[...events].reverse().map((ev, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', borderBottom: '1px solid var(--color-border-subtle)', paddingBottom: 8 }}>
+                    <Badge variant="default">{ev.name}</Badge>
+                    <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>{new Date(ev.ts).toLocaleString()}</span>
+                    {ev.data && <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{JSON.stringify(ev.data)}</span>}
+                  </div>
+                ))}
               </div>
             )}
           </Card>
         )}
+
+        <div style={{ marginTop: 32, textAlign: 'center' }}>
+          <Button variant="ghost" size="sm" onClick={() => { storage.clearAll(); window.location.reload(); }}>🗑️ Clear All Data</Button>
+        </div>
       </div>
     </div>
   );
