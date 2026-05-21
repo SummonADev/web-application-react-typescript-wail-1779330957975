@@ -1,60 +1,62 @@
-export type WaitlistEntry = {
-  id: string;
-  email: string;
-  name: string;
-  dogName: string;
-  dogBreed: string;
-  interestedIn: string;
-  createdAt: string;
-};
+export type DogBreed = string;
 
-export type SurveyEntry = {
+export type User = {
   id: string;
-  userId: string;
-  currentSolution: string;
-  biggestFrustration: string;
-  willingToPay: string;
-  hearAboutUs: string;
+  name: string;
+  email: string;
+  dogName: string;
+  dogBreed: DogBreed;
   createdAt: string;
 };
 
 export type FitResult = {
   id: string;
   userId: string;
-  dogName: string;
   breed: string;
-  measurements: Record<string, number>;
+  neckCm: number;
+  chestCm: number;
+  backCm: number;
+  weightKg: number;
   recommendedSize: string;
-  products: string[];
+  recommendedStyle: string;
+  matchScore: number;
   createdAt: string;
 };
 
-export type UserProfile = {
+export type WaitlistEntry = {
   id: string;
-  name: string;
   email: string;
-  dogName: string;
-  dogBreed: string;
-  onboarded: boolean;
+  name: string;
+  dogName?: string;
+  dogBreed?: string;
+  interestedIn?: string;
   createdAt: string;
 };
 
-export type OnboardingStep = 'welcome' | 'dog-info' | 'owner-info' | 'complete';
-
-export type DogBreed = {
+export type SurveyResponse = {
   id: string;
-  name: string;
-  size: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-  popularityRank: number;
+  userId: string;
+  currentSolution?: string;
+  biggestFrustration?: string;
+  willingToPay?: string;
+  hearAboutUs?: string;
+  createdAt: string;
 };
 
-export type RecommendedProduct = {
+export type AnalyticsEvent = {
+  id: string;
+  event: string;
+  data?: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type Product = {
   id: string;
   name: string;
   description: string;
   price: number;
-  imageEmoji: string;
-  category: string;
   sizes: string[];
-  badge?: string;
+  imageEmoji: string;
+  tag?: string;
+  popular?: boolean;
 };
