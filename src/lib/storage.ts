@@ -1,24 +1,39 @@
-import type { UserProfile, FitResult, WaitlistEntry, SurveyResponse, AnalyticsEvent } from '@/types';
+import type { WaitlistEntry, FitResult, User } from '@/types';
 
-const KEYS = {
-  USER: 'dd_user',
-  FIT_RESULTS: 'dd_fit_results',
-  WAITLIST: 'dd_waitlist',
-  SURVEYS: 'dd_surveys',
-  ANALYTICS: 'dd_analytics',
-  ONBOARDED: 'dd_onboarded',
+type SurveyEntry = {
+  id: string;
+  userId: string;
+  currentSolution: string;
+  biggestFrustration: string;
+  willingToPay: string;
+  hearAboutUs: string;
+  createdAt: string;
 };
 
-function getItem<T>(key: string): T | null {
+type AnalyticsEvent = {
+  name: string;
+  data?: Record<string, unknown>;
+  timestamp: string;
+};
+
+const KEYS = {
+  waitlist: 'dapperdogWaitlist',
+  fitResults: 'dapperdogFitResults',
+  user: 'dapperdogUser',
+  surveys: 'dapperdogSurveys',
+  events: 'dapperdogEvents',
+};
+
+function get<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
-    return null;
+    return fallback;
   }
 }
 
-function setItem<T>(key: string, value: T): void {
+function set<T>(key: string, value: T): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -27,35 +42,39 @@ function setItem<T>(key: string, value: T): void {
 }
 
 export const storage = {
-  getUser: (): UserProfile | null => getItem<UserProfile>(KEYS.USER),
-  setUser: (user: UserProfile): void => setItem(KEYS.USER, user),
-  clearUser: (): void => localStorage.removeItem(KEYS.USER),
-
-  getFitResults: (): FitResult[] => getItem<FitResult[]>(KEYS.FIT_RESULTS) ?? [],
-  addFitResult: (result: FitResult): void => {
-    const existing = getItem<FitResult[]>(KEYS.FIT_RESULTS) ?? [];
-    setItem(KEYS.FIT_RESULTS, [result, ...existing]);
+  getWaitlist: (): WaitlistEntry[] => get(KEYS.waitlist, []),
+  addWaitlistEntry: (entry: WaitlistEntry) => {
+    const list = get<WaitlistEntry[]>(KEYS.waitlist, []);
+    set(KEYS.waitlist, [...list, entry]);
   },
 
-  getWaitlist: (): WaitlistEntry[] => getItem<WaitlistEntry[]>(KEYS.WAITLIST) ?? [],
-  addWaitlistEntry: (entry: WaitlistEntry): void => {
-    const existing = getItem<WaitlistEntry[]>(KEYS.WAITLIST) ?? [];
-    setItem(KEYS.WAITLIST, [entry, ...existing]);
+  getFitResults: (): FitResult[] => get(KEYS.fitResults, []),
+  addFitResult: (result: FitResult) => {
+    const list = get<FitResult[]>(KEYS.fitResults, []);
+    set(KEYS.fitResults, [...list, result]);
   },
 
-  getSurveys: (): SurveyResponse[] => getItem<SurveyResponse[]>(KEYS.SURVEYS) ?? [],
-  addSurvey: (survey: SurveyResponse): void => {
-    const existing = getItem<SurveyResponse[]>(KEYS.SURVEYS) ?? [];
-    setItem(KEYS.SURVEYS, [survey, ...existing]);
+  getUser: (): User | null => get<User | null>(KEYS.user, null),
+  setUser: (user: User) => set(KEYS.user, user),
+  clearUser: () => {
+    try { localStorage.removeItem(KEYS.user); } catch { /* ignore */ }
   },
 
-  getAnalytics: (): AnalyticsEvent[] => getItem<AnalyticsEvent[]>(KEYS.ANALYTICS) ?? [],
-  trackEvent: (event: string, data?: Record<string, string>): void => {
-    const existing = getItem<AnalyticsEvent[]>(KEYS.ANALYTICS) ?? [];
-    const newEvent: AnalyticsEvent = { event, timestamp: new Date().toISOString(), data };
-    setItem(KEYS.ANALYTICS, [...existing, newEvent]);
+  getSurveys: (): SurveyEntry[] => get(KEYS.surveys, []),
+  addSurvey: (entry: SurveyEntry) => {
+    const list = get<SurveyEntry[]>(KEYS.surveys, []);
+    set(KEYS.surveys, [...list, entry]);
   },
 
-  isOnboarded: (): boolean => localStorage.getItem(KEYS.ONBOARDED) === 'true',
-  setOnboarded: (): void => localStorage.setItem(KEYS.ONBOARDED, 'true'),
+  getEvents: (): AnalyticsEvent[] => get(KEYS.events, []),
+  trackEvent: (name: string, data?: Record<string, unknown>) => {
+    const list = get<AnalyticsEvent[]>(KEYS.events, []);
+    set(KEYS.events, [...list, { name, data, timestamp: new Date().toISOString() }]);
+  },
+
+  clearAll: () => {
+    Object.values(KEYS).forEach(k => {
+      try { localStorage.removeItem(k); } catch { /* ignore */ }
+    });
+  },
 };
